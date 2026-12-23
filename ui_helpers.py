@@ -1,22 +1,64 @@
+import base64
+import html
 import os
+import re
+from functools import lru_cache
 
 import streamlit as st
 
-
 _BASE_DIR = os.path.dirname(__file__)
+
+BRAND_MARK = '<svg viewBox="0 0 32 34" fill="none" aria-hidden="true"><path d="M16 2 29 7v10c0 6-5 11-13 15C8 28 3 23 3 17V7Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M18 6 9 18h6l-1 9 9-13h-6Z" fill="currentColor"/></svg>'
+
+
+@lru_cache(maxsize=1)
+def grid_scene() -> str:
+    """Embed the local illustration without requiring a static file server."""
+    with open(os.path.join(_BASE_DIR, "assets", "grid-scene.svg"), "rb") as source:
+        image = base64.b64encode(source.read()).decode("ascii")
+    return f'<img class="grid-scene" alt="" src="data:image/svg+xml;base64,{image}">'
+
+
+@lru_cache(maxsize=32)
+def _read_css(css_path: str, modified_ns: int) -> str:
+    with open(css_path, 'r', encoding='utf-8') as css:
+        return css.read()
 
 
 def inject_css_file(relative_path: str) -> None:
-    """从独立 CSS 文件加载样式。"""
     css_path = os.path.join(_BASE_DIR, relative_path)
     try:
-        with open(css_path, "r", encoding="utf-8") as f:
-            st.markdown(f"<style>\n{f.read()}\n</style>", unsafe_allow_html=True)
+        content = _read_css(css_path, os.stat(css_path).st_mtime_ns)
+        st.markdown(f'<style>{content}</style>', unsafe_allow_html=True)
     except FileNotFoundError:
-        st.warning(f"样式文件缺失：{relative_path}")
+        st.warning(f'样式文件缺失：{relative_path}')
+
+
+def clean_label(text: str) -> str:
+    return re.sub(r'[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200d]', '', str(text)).strip()
+
+
+def page_header(title: str, description: str = '', eyebrow: str = '') -> None:
+    kicker = f'<div class="page-eyebrow">{html.escape(eyebrow)}</div>' if eyebrow else ''
+    description_html = f'<p>{html.escape(description)}</p>' if description else ''
+    st.markdown(f'<div class="page-heading">{kicker}<h1>{html.escape(clean_label(title))}</h1>{description_html}</div>', unsafe_allow_html=True)
+
+
+def section_header(title: str, description: str = '') -> None:
+    sub = f'<p>{html.escape(description)}</p>' if description else ''
+    st.markdown(f'<div class="section-heading"><h3>{html.escape(clean_label(title))}</h3>{sub}</div>', unsafe_allow_html=True)
+
+
+def empty_state(title: str, description: str = '') -> None:
+    icon = '<svg viewBox="0 0 48 44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 24 4 28v10h40V28l-4-4M4 28h13l3 5h8l3-5h13" fill="#e4f1f2"/><path d="M11 28V4h20l6 6v18M30 4v8h7M18 15h7m-7 6h12"/></svg>'
+    st.markdown(f'<div class="empty-state">{icon}<h3>{html.escape(title)}</h3><p>{html.escape(description)}</p></div>', unsafe_allow_html=True)
+
+
+def status_badge(label: str, tone: str = 'neutral') -> str:
+    tone = tone if tone in {'neutral', 'success', 'warning', 'danger', 'info'} else 'neutral'
+    return f'<span class="status-badge status-{tone}">{html.escape(str(label))}</span>'
 
 
 def render_page_title(css_path: str, class_name: str, title_html: str) -> None:
-    """注入页面样式并渲染统一标题。"""
-    inject_css_file(css_path)
-    st.markdown(f'<h2 class="{class_name}">{title_html}</h2>', unsafe_allow_html=True)
+    # Retained for page compatibility; all pages now use the shared design system.
+    page_header(title_html)

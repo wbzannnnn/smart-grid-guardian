@@ -1,183 +1,177 @@
 import html
 
+import storage
+from agent_views import show_saved, badge
+from review_agent import LABELS
+
 import streamlit as st
 
-from ui_helpers import render_page_title
+from ui_helpers import empty_state, page_header, section_header, status_badge
+
+
+def _record_text(value):
+    text = str(value or "暂无内容").strip()
+    st.markdown(
+        f'<div class="reading-text">{html.escape(text).replace(chr(10), "<br>")}</div>',
+        unsafe_allow_html=True,
+    )
 
 
 def render_audit_history_page(*, get_audit_records, risk_label_and_color):
-    render_page_title("assets/history_page.css", "history-title", "📋 审核历史记录")
+    page_header("审核历史", "追溯每一次操作审核，查看结论与决策依据。", "AUDIT HISTORY")
+
+    focused = st.session_state.get("focused_audit")
+    if focused:
+        st.caption("正在查看关联的预审记录")
+        if st.button("返回完整列表"):
+            st.session_state.pop("focused_audit", None)
+            st.rerun()
+    with st.container(border=True):
+        col_filter1, col_filter2, col_page = st.columns([1, 3, 1])
+        with col_filter1:
+            filter_result = st.selectbox(
+                "审核结果",
+                ["全部", "NEEDS_INFO", "REVIEW", "NO_EVIDENCE", "DENY", "ALLOW"],
+                format_func=lambda value: {**LABELS, "全部": "全部结果", "DENY": "规则冲突 / 历史拒绝"}[value],
+                key="hist_filter", disabled=bool(focused),
+            )
+        with col_filter2:
+            search_cmd = st.text_input("搜索操作指令", placeholder="输入设备名称或指令关键词", key="hist_search", disabled=bool(focused))
+
+        open_only = st.checkbox("仅看最新且未登记意见的预审", key="open_reviews", disabled=bool(focused))
+        filters = (filter_result, search_cmd.strip(), open_only, focused)
+        if st.session_state.get("history_filters") != filters:
+            st.session_state.history_filters = filters
+            st.session_state.history_page = 1
+        with col_page:
+            page = st.number_input("页码", min_value=1, step=1, key="history_page", disabled=bool(focused))
 
     try:
-        db_history = get_audit_records(limit=200)
+        rows = get_audit_records(record_id=focused, limit=1) if focused else get_audit_records(
+            open_only=open_only, latest_only=open_only,
+            limit=21,
+            offset=(page - 1) * 20,
+            filter_decision=filter_result,
+            search_cmd=search_cmd.strip(),
+        )
     except Exception:
-        db_history = []
-
-    mem_history = st.session_state.get("audit_history", [])
-    all_history = db_history.copy()
-    existing_ids = {r.get("record_id") for r in db_history}
-    for r in mem_history:
-        if r.get("record_id") and r.get("record_id") not in existing_ids:
-            all_history.insert(0, r)
-
-    if not all_history:
-        st.info("📭 暂无审核历史记录，请先在「操作审核」中提交审核。")
-        if st.button("⬅️ 返回操作审核"):
-            st.session_state.current_page = "操作审核"
-            st.rerun()
+        st.error("历史记录暂时读取失败，请稍后重试。")
         return
 
-    col_filter1, col_filter2 = st.columns([1, 3])
-    with col_filter1:
-        filter_result = st.selectbox("筛选结果", ["全部", "ALLOW", "DENY"], key="hist_filter")
-    with col_filter2:
-        search_cmd = st.text_input("🔍 搜索操作指令", placeholder="输入指令关键词...", key="hist_search")
+    latest = st.session_state.get("last_audit_full") or {}
+    if latest.get("save_error"):
+        st.warning("有一份报告尚未保存。请返回操作审核页面重试保存。")
 
-    filtered = all_history
-    if filter_result != "全部":
-        filtered = [r for r in filtered if r.get("result") == filter_result or r.get("decision") == filter_result]
-    if search_cmd:
-        filtered = [r for r in filtered if search_cmd.lower() in r.get("command", "").lower()]
+    filtered = rows[:20]
 
-    st.success(f"共 {len(filtered)} 条记录（总计 {len(all_history)} 条）")
+    def previous_page():
+        st.session_state.history_page = max(1, st.session_state.history_page - 1)
 
-    allow_cnt = sum(1 for r in all_history if r.get("result") == "ALLOW" or r.get("decision") == "ALLOW")
-    deny_cnt = sum(1 for r in all_history if r.get("result") == "DENY" or r.get("decision") == "DENY")
+    def next_page():
+        st.session_state.history_page += 1
 
-    col_s1, col_s2, col_s3 = st.columns(3)
-    with col_s1:
-        st.metric("总审核数", len(all_history))
-    with col_s2:
-        st.metric("✅ 通过", allow_cnt)
-    with col_s3:
-        st.metric("❌ 拒绝", deny_cnt)
+    allow_count = sum(1 for record in filtered if (record.get("decision") or record.get("result")) == "ALLOW")
+    deny_count = sum(r.get("decision") == "DENY" for r in filtered)
+    list_info, previous_col, next_col = st.columns([4, 1, 1])
+    with list_info:
+        st.caption(f"第 {page} 页 · 本页 {len(filtered)} 条 · 历史通过 {allow_count} / 冲突或历史拒绝 {deny_count} · 按最新审核排序")
+    with previous_col:
+        st.button("上一页", on_click=previous_page, disabled=page <= 1, width="stretch", key="history_previous")
+    with next_col:
+        st.button("下一页", on_click=next_page, disabled=len(rows) <= 20, width="stretch")
 
-    st.divider()
+    if not filtered:
+        empty_state("暂无符合条件的审核记录", "调整筛选条件或页码，也可以返回操作审核开始新的审核。")
+    else:
+        for record in filtered:
+            result = record.get("result") or record.get("decision", "DENY")
+            allowed = result == "ALLOW"
+            risk = record.get("risk_level", "MEDIUM")
+            risk_name, _ = risk_label_and_color(risk)
+            risk_tone = {"LOW": "success", "MEDIUM": "warning", "HIGH": "danger"}.get(risk, "neutral")
+            display_time = str(record.get("created_at", "") or record.get("timestamp", ""))[:19].replace("T", " ")
+            record_id = str(record.get("record_id", "") or record.get("ticket_no", ""))
 
-    def fmt_html(text: str) -> str:
-        return html.escape(str(text or "（暂无）")).replace("\n", "<br/>")
+            with st.container(border=True):
+                record_main, record_status = st.columns([4, 1])
+                with record_main:
+                    _record_text(record.get("command", ""))
+                    st.caption(" · ".join(str(value) for value in [
+                        display_time or "时间未记录",
+                        record.get("task_type") or "任务类型未记录",
+                        record.get("operator") or "操作员未记录",
+                    ]))
+                with record_status:
+                    if record.get("agent_json"):
+                        st.markdown(badge(result), unsafe_allow_html=True)
+                        st.caption("已有新版本" if record.get("child_id") else "已登记意见" if record.get("reviewer") else "未登记意见")
+                    else:
+                        st.markdown(status_badge("历史通过" if allowed else "历史拒绝", "neutral")
+                                    + " " + status_badge(risk_name, risk_tone), unsafe_allow_html=True)
+                with st.expander(f"查看完整详情 · {record_id}", expanded=bool(focused)):
+                    if record.get("agent_json"):
+                        if record.get("parent_id") and st.button("查看上一轮", key="parent_" + record_id):
+                            st.session_state.focused_audit = record["parent_id"]
+                            st.rerun()
+                        if record.get("ticket_no"):
+                            st.text("关联票据 · " + record["ticket_no"])
+                        if record.get("child_id"):
+                            if st.button("查看下一轮", key="child_" + record_id):
+                                st.session_state.focused_audit = record["child_id"]
+                                st.rerun()
+                        elif record["operator"] == st.session_state.logged_in_user:
+                            if st.button("继续补充资料", key="again_" + record_id, disabled=bool(latest.get("save_error"))):
+                                st.session_state.resume_agent_record = record
+                                st.session_state.current_page = "操作审核"
+                                st.rerun()
+                        if record.get("reviewer"):
+                            st.text("复核人 · " + record["reviewer"] + " · " + record["reviewed_at"][:19])
+                            _record_text(record["review_note"])
+                        elif not record.get("child_id") and st.session_state.user_role == "管理员":
+                            with st.form("note_form_" + record_id):
+                                note = st.text_input("人工复核意见", key="note_" + record_id, max_chars=1000)
+                                st.caption("仅登记意见，不会改变原始预审、告警或操作票状态。")
+                                if st.form_submit_button("登记复核意见"):
+                                    try:
+                                        storage.add_review(record_id, st.session_state.logged_in_user, note)
+                                    except (ValueError, PermissionError) as error:
+                                        st.error(str(error))
+                                    else:
+                                        st.rerun()
+                        try:
+                            show_saved(record)
+                        except (KeyError, ValueError, TypeError, AttributeError):
+                            st.warning("查证快照不可用，以下为留存的文字记录。")
+                            _record_text(record["decision_text"])
+                            _record_text(record["rag_context"])
+                        continue
+                    meta_cols = st.columns(3)
+                    for col, label, value in zip(
+                        meta_cols,
+                        ["审核编号", "操作票号", "决策置信度"],
+                        [record_id or "—", record.get("ticket_no") or "—", f"{record.get('confidence', 80)}%"],
+                    ):
+                        with col:
+                            st.caption(label)
+                            st.text(str(value))
 
-    for record in reversed(filtered):
-        result = record.get("result") or record.get("decision", "DENY")
-        result_icon = "✅" if result == "ALLOW" else "❌"
-        risk = record.get("risk_level", "MEDIUM")
-        r_cn, r_col = risk_label_and_color(risk)
-        command_text = html.escape(record.get("command", ""))
-        display_time = record.get("created_at", "") or record.get("timestamp", "")
+                    summary_col, measures_col = st.columns(2)
+                    with summary_col:
+                        st.markdown("**违反规则**")
+                        _record_text(record.get("violations", "无"))
+                    with measures_col:
+                        st.markdown("**建议措施**")
+                        _record_text(record.get("measures", "无"))
 
-        with st.container():
-            st.markdown(
-                f"""
-                <div style="background:white;border-radius:12px;padding:16px;margin:10px 0;box-shadow:0 2px 8px rgba(0,0,0,0.07);border-left:4px solid {r_col};">
-                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:8px;">
-                        <div style="display:flex;align-items:flex-start;gap:12px;flex:1;min-width:0;">
-                            <span style="font-size:1.5rem;">{result_icon}</span>
-                            <div style="font-weight:700;color:#333;font-size:1.05rem;line-height:1.55;white-space:normal;word-break:break-word;overflow-wrap:anywhere;flex:1;">{command_text}</div>
-                        </div>
-                        <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
-                            <span style="background:{r_col};color:white;padding:3px 12px;border-radius:20px;font-size:0.8rem;font-weight:600;">{r_cn}</span>
-                            <span style="color:#888;font-size:0.85rem;">{display_time[:19]}</span>
-                        </div>
-                    </div>
-                    <div style="display:flex;gap:20px;color:#666;font-size:0.85rem;margin-top:4px;flex-wrap:wrap;">
-                        <span>🎫 {record.get('ticket_no', '')}</span>
-                        <span>📋 {record.get('task_type', '')}</span>
-                        <span>👤 {record.get('operator', '')}</span>
-                        <span>📊 置信度 {record.get('confidence', 80)}%</span>
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
+                    section_header("多智能体审核意见")
+                    agent_tabs = st.tabs(["审核员", "红队分析", "蓝队分析", "规程专家", "最终决策"])
+                    for tab, field in zip(agent_tabs, ["auditor_text", "red_text", "blue_text", "expert_text", "decision_text"]):
+                        with tab:
+                            _record_text(record.get(field, ""))
+                    if record.get("rag_context"):
+                        st.markdown("**规程依据**")
+                        _record_text(record["rag_context"])
 
-            with st.expander(f"查看完整详情 · {record.get('record_id', '') or record.get('ticket_no', '')}", expanded=False):
-                col_l, col_r = st.columns(2)
-                with col_l:
-                    st.markdown(
-                        f"""
-                        <div style="background:#fafafa;border:1px solid #ececf2;border-radius:12px;padding:16px;height:100%;">
-                            <div style="font-weight:800;color:#333;margin-bottom:10px;">📋 基本信息</div>
-                            <div style="color:#555;line-height:1.8;">
-                                <strong>审核结果：</strong>{html.escape(result)}<br/>
-                                <strong>风险等级：</strong>{html.escape(r_cn)}<br/>
-                                <strong>置信度：</strong>{html.escape(str(record.get('confidence', 80)))}%<br/>
-                                <strong>任务类型：</strong>{html.escape(record.get('task_type', '') or '（暂无）')}<br/>
-                                <strong>操作票号：</strong>{html.escape(record.get('ticket_no', '') or '（暂无）')}<br/>
-                                <strong>操作员：</strong>{html.escape(record.get('operator', '') or '（暂无）')}<br/>
-                                <strong>时间：</strong>{html.escape(display_time[:19] or '（暂无）')}
-                            </div>
-                        </div>
-                        """,
-                        unsafe_allow_html=True,
-                    )
-                with col_r:
-                    st.markdown(
-                        f"""
-                        <div style="background:#fafafa;border:1px solid #ececf2;border-radius:12px;padding:16px;height:100%;">
-                            <div style="font-weight:800;color:#333;margin-bottom:10px;">📝 操作指令</div>
-                            <div style="color:#333;line-height:1.8;">{fmt_html(record.get('command', ''))}</div>
-                        </div>
-                        """,
-                        unsafe_allow_html=True,
-                    )
-
-                st.markdown("#### 🤖 多智能体完整返回")
-                agent_cards = [
-                    ("👮 审核员意见", record.get("auditor_text", ""), "#e8f5e9", "#2e7d32"),
-                    ("🥷 红队攻击分析", record.get("red_text", ""), "#ffebee", "#c62828"),
-                    ("🛡️ 蓝队防御分析", record.get("blue_text", ""), "#e3f2fd", "#1565c0"),
-                    ("📚 规程专家意见", record.get("expert_text", ""), "#fff8e1", "#e65100"),
-                ]
-                col_a, col_b = st.columns(2)
-                for idx, (title, text, bg, border) in enumerate(agent_cards):
-                    target = col_a if idx % 2 == 0 else col_b
-                    with target:
-                        st.markdown(
-                            f"""
-                            <div style="background:{bg};border-left:4px solid {border};border-radius:12px;padding:16px;margin:8px 0;min-height:140px;">
-                                <div style="font-weight:800;color:#333;margin-bottom:10px;">{title}</div>
-                                <div style="color:#333;line-height:1.75;font-size:0.95rem;">{fmt_html(text)}</div>
-                            </div>
-                            """,
-                            unsafe_allow_html=True,
-                        )
-
-                st.markdown("#### ⚖️ 最终决策原文")
-                st.markdown(
-                    f"""
-                    <div style="background:#f8fafc;border:1px solid #e5e7eb;border-radius:12px;padding:16px;margin:8px 0;">
-                        <div style="font-weight:800;color:#333;margin-bottom:10px;">最终决策</div>
-                        <div style="color:#334155;line-height:1.8;">{fmt_html(record.get('decision_text', ''))}</div>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
-
-                st.markdown("#### 📌 结论摘要")
-                col_v, col_m = st.columns(2)
-                with col_v:
-                    st.markdown(
-                        f"""
-                        <div style="background:#fafafa;border:1px solid #ececf2;border-radius:12px;padding:16px;height:100%;">
-                            <div style="font-weight:800;color:#333;margin-bottom:10px;">⚠️ 违反规则</div>
-                            <div style="color:#c62828;line-height:1.75;">{fmt_html(record.get('violations', '无'))}</div>
-                        </div>
-                        """,
-                        unsafe_allow_html=True,
-                    )
-                with col_m:
-                    st.markdown(
-                        f"""
-                        <div style="background:#fafafa;border:1px solid #ececf2;border-radius:12px;padding:16px;height:100%;">
-                            <div style="font-weight:800;color:#333;margin-bottom:10px;">💡 建议措施</div>
-                            <div style="color:#1e3a8a;line-height:1.75;">{fmt_html(record.get('measures', '无'))}</div>
-                        </div>
-                        """,
-                        unsafe_allow_html=True,
-                    )
-
-            st.markdown("---")
-
-    if st.button("⬅️ 返回操作审核"):
+    if st.button("返回操作审核"):
         st.session_state.current_page = "操作审核"
         st.rerun()

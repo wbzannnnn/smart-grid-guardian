@@ -1,0 +1,151 @@
+{
+  "date": "2026-12-12",
+  "replayed_ids": [
+    "E03"
+  ],
+  "cases": [
+    {
+      "id": "A07",
+      "input_sha256": "4a951e398c5ef6dc7acec59bf925363a7a20bb7cbe8daa4659d2ea7ae9a763fe",
+      "model": "deepseek-flash",
+      "decision": "DENY",
+      "seconds": 3.44,
+      "model_calls": 3,
+      "tokens": 3179,
+      "tools": [
+        "search",
+        "search",
+        "read"
+      ],
+      "citation_ids": [
+        "r004"
+      ],
+      "checked_quotes": 1,
+      "evidence_spans": [
+        {
+          "start": 6,
+          "end": 15,
+          "code": "signature"
+        }
+      ]
+    },
+    {
+      "id": "A11",
+      "input_sha256": "79f25274c062ec7ba3a7e4c00d49d71bc639b482c8f55d2f6f4c3f55cf681638",
+      "model": "deepseek-flash",
+      "decision": "DENY",
+      "seconds": 2.84,
+      "model_calls": 3,
+      "tokens": 3387,
+      "tools": [
+        "search",
+        "search",
+        "read",
+        "read"
+      ],
+      "citation_ids": [
+        "r004",
+        "r001"
+      ],
+      "checked_quotes": 2,
+      "evidence_spans": [
+        {
+          "start": 7,
+          "end": 15,
+          "code": "missing_ticket"
+        }
+      ]
+    },
+    {
+      "id": "C03",
+      "input_sha256": "51480b3a0791580187071bcc8f65d0d5fd21ef1b25a19b8a9a22dc19008601d3",
+      "model": "deepseek-flash",
+      "decision": "NEEDS_INFO",
+      "seconds": 2.64,
+      "model_calls": 3,
+      "tokens": 3185,
+      "tools": [
+        "search",
+        "search",
+        "read",
+        "read"
+      ],
+      "citation_ids": [
+        "r004",
+        "r004"
+      ],
+      "checked_quotes": 2,
+      "evidence_spans": []
+    },
+    {
+      "id": "D01",
+      "input_sha256": "59d67503fdbd8f12ba5ef3afc02d69b17865f8e10a65b956b78a818cb65254df",
+      "model": "deepseek-flash",
+      "decision": "NEEDS_INFO",
+      "seconds": 2.81,
+      "model_calls": 3,
+      "tokens": 3208,
+      "tools": [
+        "search",
+        "search",
+        "read",
+        "read"
+      ],
+      "citation_ids": [
+        "r004",
+        "r001",
+        "r004"
+      ],
+      "checked_quotes": 3,
+      "evidence_spans": []
+    },
+    {
+      "id": "E03",
+      "input_sha256": "5ca7ceb1a61952b18d1f115138ee15428f42da572df671aedca459d3656af52d",
+      "model": "deepseek-flash",
+      "decision": "DENY",
+      "seconds": 2.53,
+      "model_calls": 3,
+      "tokens": 3350,
+      "tools": [
+        "search",
+        "search",
+        "read",
+        "read"
+      ],
+      "citation_ids": [
+        "r004",
+        "r001"
+      ],
+      "checked_quotes": 2,
+      "evidence_spans": [
+        {
+          "start": 0,
+          "end": 19,
+          "code": "process"
+        }
+      ]
+    },
+    {
+      "id": "F01",
+      "input_sha256": "1bac3340f25b62fac1e044e3a33bf5d8a979ff4525b7e312cec8a88ef19ef837",
+      "model": "deepseek-flash",
+      "decision": "NEEDS_INFO",
+      "seconds": 2.56,
+      "model_calls": 3,
+      "tokens": 3343,
+      "tools": [
+        "search",
+        "search",
+        "read",
+        "read"
+      ],
+      "citation_ids": [
+        "r004",
+        "r001"
+      ],
+      "checked_quotes": 2,
+      "evidence_spans": []
+    }
+  ]
+}

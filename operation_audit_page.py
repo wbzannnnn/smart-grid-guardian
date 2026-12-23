@@ -1,307 +1,205 @@
-﻿import html
-from datetime import datetime
-import traceback
+"""Ticket pre-review, follow-ups and export. Writes are explicit and retryable."""
+import json
+import sqlite3
 
 import streamlit as st
 
-from ui_helpers import inject_css_file, render_page_title
+import storage
+from agent_views import plain, show_result
+from model_gateway import has_key
+from review_agent import as_record, make_agent
+from review_tools import ticket_material
+from ui_helpers import page_header, section_header
+
+EXAMPLES = {
+    "缺项示例": "演示站 101 线路转检修，请检查票面资料。",
+    "冲突示例": "演示站 101 线路由运行转检修，票面写有无票操作断路器，监护人李工。",
+    "复核示例": "演示站 101 线路由运行转检修，操作人张工，监护人李工。请核对材料是否完整。",
+}
 
 
-def render_operation_audit_page(
-    *,
-    get_kb,
-    agent_debate_system_cls,
-    api_key: str,
-    api_base_url: str,
-    model_name: str,
-    save_audit_record,
-    generate_alarm_from_audit,
-    generate_audit_report_pdf,
-    risk_label_and_color,
-):
-    if not api_key or len(str(api_key)) <= 10:
-        st.error("⚠️ 请先在「系统配置」中配置 DeepSeek API Key")
-        st.page_link("app.py", page="系统配置", label="前往系统配置")
-        st.stop()
+def _persist(run, save):
+    try:
+        save(run["record"])
+    except (PermissionError, ValueError) as error:
+        run["save_error"] = str(error)
+    except sqlite3.IntegrityError:
+        try:
+            stored = storage.get_audit_record_by_id(run["record"]["record_id"])
+        except sqlite3.Error:
+            stored = None
+        run["save_error"] = None if stored and stored.get("agent_json") == run["record"]["agent_json"] else "保存冲突，请检查最新记录。"
+    except Exception:
+        run["save_error"] = "保存失败，报告和关联告警未确认写入。可重试保存，无需再调用模型。"
+    else:
+        run["save_error"] = None
 
-    render_page_title("assets/audit_page.css", "section-title", "⚡ 操作指令审核")
 
-    task_type = st.selectbox(
-        "📋 操作任务类型",
-        ["线路停送电", "主变停送电", "母线倒闸", "电容器投切", "其他操作"],
-        key="audit_task_type",
-    )
-    user_command = st.text_area(
-        "📝 具体操作指令",
-        placeholder="请使用标准调度术语输入，如：10kV 101 线路由运行转检修",
-        height=100,
-        key="audit_command_text",
-    )
-    st.markdown(
-        """
-        <div class="spec-box">
-            <strong>📌 操作指令规范：</strong><br/>
-            • 使用标准调度术语 &nbsp;&nbsp;• 明确设备名称和编号<br/>
-            • 明确操作任务和目标状态 &nbsp;&nbsp;• 遵循操作票填写规范
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+def _load_item():
+    state = st.session_state
+    if state.get("resume_agent_record"):
+        state.pop("selected_ticket_no", None)
+        record = state.pop("resume_agent_record")
+        if record["operator"] == state.logged_in_user:
+            state.last_audit_full = {"record": record, "result": json.loads(record["agent_json"]), "save_error": None}
+            state.audit_command_text = record["command"]
+            state.audit_task_type = record["task_type"]
+    if state.get("agent_ticket"):
+        ticket_no = state.pop("agent_ticket")
+        ticket = storage.get_ticket(ticket_no, state.logged_in_user)
+        state.audit_command_text = ticket_material(ticket)
+        state.audit_task_type = ticket["task_type"]
+        state["selected_ticket_no"] = ticket_no
+        state.last_audit_full = None
 
-    col_btn, col_hist_link = st.columns([2, 1])
-    with col_btn:
-        if st.button("🚀 开始智能审核", type="primary", use_container_width=True, key="btn_run_audit"):
-            if user_command and user_command.strip():
-                try:
-                    with st.spinner("🧠 多智能体协同审核中，通常需要 10–30 秒，请稍候..."):
-                        kb = get_kb()
-                        rag_results = kb.search(user_command.strip(), top_k=2, use_llm_embed=False)
-                        rag_context = "\n\n".join([
-                            f"【{d['category']}】{d['title']}：{str(d['content']).replace(chr(10), ' ')[:140]}"
-                            for d in rag_results
-                        ]) if rag_results else "（未检索到相关规程）"
 
-                        debate_system = agent_debate_system_cls(
-                            api_key=api_key,
-                            base_url=api_base_url,
-                            model=model_name,
-                            rag_kb=kb,
-                        )
-                        audit_id = f"AUDIT-{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
-                        ctx = {"context": rag_context, "task_type": task_type, "audit_id": audit_id}
-                        results = debate_system.run_debate(user_command.strip(), ctx)
-                        results["rag_results"] = rag_results
-                        results["rag_context"] = rag_context
+def _start_over(text=""):
+    st.session_state.last_audit_full = None
+    st.session_state.pop("selected_ticket_no", None)
+    st.session_state.audit_command_text = text
+    st.session_state.audit_task_type = "线路停送电"
 
-                        record_id = f"A{datetime.now().strftime('%Y%m%d%H%M%S')}"
-                        audit_record = {
-                            "record_id": record_id,
-                            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                            "created_at": datetime.now().isoformat(),
-                            "command": user_command.strip(),
-                            "result": results["decision_parsed"]["decision"],
-                            "decision": results["decision_parsed"]["decision"],
-                            "risk_level": results["decision_parsed"]["risk_level"],
-                            "confidence": results["decision_parsed"]["confidence"],
-                            "operator": st.session_state.get("username") or st.session_state.get("logged_in_user", "未知"),
-                            "ticket_no": f"T{datetime.now().strftime('%Y%m%d%H%M%S')}",
-                            "task_type": task_type,
-                            "violations": results["decision_parsed"].get("violations", ""),
-                            "measures": results["decision_parsed"].get("measures", ""),
-                            "auditor_text": results.get("auditor", ""),
-                            "red_text": results.get("red", ""),
-                            "blue_text": results.get("blue", ""),
-                            "expert_text": results.get("expert", ""),
-                            "decision_text": results.get("decision", ""),
-                            "rag_context": rag_context,
-                            "station_name": st.session_state.get("station_name", ""),
-                        }
-                        try:
-                            save_audit_record(audit_record)
-                        except Exception:
-                            pass
-                        try:
-                            risk = results["decision_parsed"].get("risk_level", "LOW")
-                            if risk in ("HIGH", "MEDIUM"):
-                                generate_alarm_from_audit(audit_record, risk)
-                        except Exception:
-                            pass
 
-                        st.session_state.audit_history.append(audit_record)
-                        st.session_state.last_audit_full = {
-                            "results": results,
-                            "task_type": task_type,
-                            "user_command": user_command.strip(),
-                            "ticket_no": audit_record["ticket_no"],
-                            "timestamp": audit_record["timestamp"],
-                            "dp": results["decision_parsed"],
-                            "record_id": record_id,
-                        }
-                        st.rerun()
-                except Exception as e:
-                    st.error(f"❌ 审核失败：{str(e)}")
-                    st.code(traceback.format_exc())
-            else:
-                st.warning("⚠️ 请输入操作指令")
-
-    with col_hist_link:
-        if st.button("📋 审核历史", use_container_width=True):
-            st.session_state.current_page = "审核历史"
-            st.rerun()
-
-    if st.session_state.last_audit_full:
-        inject_css_file("assets/audit_report.css")
-        la = st.session_state.last_audit_full
-        results = la["results"]
-        dp = la.get("dp", results.get("decision_parsed", {}))
-        decision = dp.get("decision", "DENY")
-        risk = dp.get("risk_level", "MEDIUM")
-        r_cn, r_col = risk_label_and_color(risk)
-
-        def fmt_text(t):
-            if not t:
-                return "（暂无）"
-            return t.strip()
-
-        def fmt_html(t):
-            text = fmt_text(t)
-            return html.escape(text).replace("\n", "<br/>")
-
-        st.divider()
-        st.markdown("---")
-        st.markdown("### 📄 审核报告单")
-
-        col_top_l, col_top_r = st.columns([1, 1])
-        with col_top_l:
-            dec_cn = "🔴 拒绝执行" if decision == "DENY" else "🟢 允许执行"
-            dec_color = "#ef4444" if decision == "DENY" else "#10b981"
-            st.markdown(
-                f"""
-                <div style="text-align:center;padding:20px;background:white;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,0.08);">
-                    <div style="font-size:2rem;font-weight:800;color:{dec_color};">{dec_cn}</div>
-                    <div style="margin-top:12px;font-size:1.2rem;font-weight:700;color:#333;">{decision}</div>
-                    <div style="margin-top:12px;">
-                        <span style="display:inline-block;width:70px;height:70px;border-radius:50%;background:{r_col};line-height:70px;text-align:center;color:white;font-size:1.3rem;font-weight:800;">{r_cn}</span>
-                    </div>
-                    <div style="color:#888;font-size:0.85rem;margin-top:8px;">置信度 {dp.get('confidence', 80)}%</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-
-        with col_top_r:
-            st.markdown(
-                f"""
-                <div style="background:white;border-radius:12px;padding:20px;box-shadow:0 2px 12px rgba(0,0,0,0.08);">
-                    <table style="width:100%;border-collapse:collapse;font-size:0.9rem;">
-                        <tr style="border-bottom:1px solid #eee;"><td style="padding:10px 8px;color:#666;width:90px;">📋 任务类型</td><td style="padding:10px 8px;font-weight:600;color:#333;">{la['task_type']}</td></tr>
-                        <tr style="border-bottom:1px solid #eee;"><td style="padding:10px 8px;color:#666;">🎫 操作票号</td><td style="padding:10px 8px;font-weight:600;color:#333;">{la['ticket_no']}</td></tr>
-                        <tr style="border-bottom:1px solid #eee;"><td style="padding:10px 8px;color:#666;">🕐 审核时间</td><td style="padding:10px 8px;font-weight:600;color:#333;">{la['timestamp']}</td></tr>
-                        <tr><td style="padding:10px 8px;color:#666;">👤 操作员</td><td style="padding:10px 8px;font-weight:600;color:#333;">{st.session_state.get('username') or st.session_state.get('logged_in_user', '未知')}</td></tr>
-                    </table>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-
-        st.markdown(
-            f"""
-            <div style="background:#f0f4ff;border-radius:10px;padding:16px;margin:16px 0;border-left:4px solid #4a6cf7;">
-                <div style="font-weight:700;color:#333;margin-bottom:6px;">📝 操作指令</div>
-                <div style="color:#444;line-height:1.8;">{fmt_html(la['user_command'])}</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
-        st.markdown("#### 🔍 多智能体审核意见")
-        col1, col2 = st.columns(2)
-        with col1:
-            st.markdown(
-                f"""
-                <div style="background:#e8f5e9;border-radius:10px;padding:16px;margin:8px 0;border-left:4px solid #4caf50;min-height:120px;">
-                    <div style="font-weight:700;color:#2e7d32;margin-bottom:8px;font-size:1rem;">👮 审核员意见</div>
-                    <div style="color:#333;line-height:1.7;font-size:0.9rem;">{fmt_html(results.get('auditor', ''))}</div>
-                </div>
-                <div style="background:#ffebee;border-radius:10px;padding:16px;margin:8px 0;border-left:4px solid #f44336;min-height:120px;">
-                    <div style="font-weight:700;color:#c62828;margin-bottom:8px;font-size:1rem;">🥷 红队攻击分析</div>
-                    <div style="color:#333;line-height:1.7;font-size:0.9rem;">{fmt_html(results.get('red', ''))}</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-        with col2:
-            st.markdown(
-                f"""
-                <div style="background:#e3f2fd;border-radius:10px;padding:16px;margin:8px 0;border-left:4px solid #2196f3;min-height:120px;">
-                    <div style="font-weight:700;color:#1565c0;margin-bottom:8px;font-size:1rem;">🛡️ 蓝队防御分析</div>
-                    <div style="color:#333;line-height:1.7;font-size:0.9rem;">{fmt_html(results.get('blue', ''))}</div>
-                </div>
-                <div style="background:#fff8e1;border-radius:10px;padding:16px;margin:8px 0;border-left:4px solid #ff9800;min-height:120px;">
-                    <div style="font-weight:700;color:#e65100;margin-bottom:8px;font-size:1rem;">📚 规程专家意见</div>
-                    <div style="color:#333;line-height:1.7;font-size:0.9rem;">{fmt_html(results.get('expert', ''))}</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-
-        st.markdown("#### 📋 决策摘要")
-        col_v, col_m, col_pdf = st.columns([1, 1, 1])
-        ticket_no_pdf = la.get("ticket_no", "N/A")
-        record_id_pdf = la.get("record_id", ticket_no_pdf)
-        pdf_cache = st.session_state.setdefault("audit_pdf_cache", {})
-        pdf_error = None
-        pdf_bytes = pdf_cache.get(record_id_pdf)
-        if pdf_bytes is None:
+def render_operation_audit_page(*, get_kb, api_key, api_base_url, model_name, save_audit_record,
+                                generate_audit_report_pdf, thinking="disabled"):
+    state = st.session_state
+    page_header("操作票预审 Agent", "核对票面、查阅规程、跟踪补充资料。仅提供资料预审，不控制设备或签发许可。", "AGENT / REVIEW")
+    try:
+        _load_item()
+    except (ValueError, PermissionError):
+        st.error("无法载入该任务，请在记录列表中重新选择。")
+        return
+    run = state.get("last_audit_full")
+    pending = bool(run and run.get("save_error"))
+    if not has_key(api_key):
+        with st.container(key="local-mode", horizontal=True, vertical_alignment="center"):
+            st.info("当前使用本地规则和知识库。连接 DeepSeek 后可由模型选择查询工具并核验引用。", icon=":material/info:")
+            if st.button("前往系统配置", icon=":material/tune:"):
+                state.current_page = "系统配置"
+                st.rerun()
+    online = has_key(api_key) and st.toggle("使用 " + model_name + " 查证", value=True, key="use_model_audit",
+        help="开启后，本次材料及相关规程片段会发送给模型。关闭后仅在本机处理。")
+    if online:
+        st.caption("开启模型查证后，本轮材料及相关规程片段会发往 DeepSeek。仅提交可外发的脱敏资料。")
+    agent_key = api_key if online else ""
+    if not run:
+        ticket = {}
+        if state.get("selected_ticket_no"):
             try:
-                pdf_bytes = generate_audit_report_pdf(la, results)
-                pdf_cache[record_id_pdf] = pdf_bytes
-            except Exception as e:
-                pdf_error = str(e)
-
-        with col_v:
-            violations = dp.get("violations", "无")
-            st.markdown(
-                f"""
-                <div class="audit-summary-card">
-                    <div class="audit-summary-title">⚠️ 违反规则</div>
-                    <div class="audit-summary-content audit-summary-danger">{fmt_html(violations)}</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-        with col_m:
-            measures = dp.get("measures", "无")
-            st.markdown(
-                f"""
-                <div class="audit-summary-card">
-                    <div class="audit-summary-title">💡 建议措施</div>
-                    <div class="audit-summary-content audit-summary-primary">{fmt_html(measures)}</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-        with col_pdf:
-            st.markdown(
-                f"""
-                <div class="audit-summary-card audit-export-card">
-                    <div class="audit-summary-title">📥 导出报告</div>
-                    <div class="audit-summary-content audit-summary-muted">报告编号：{fmt_html(record_id_pdf)}</div>
-                    <div class="audit-summary-content audit-summary-muted">格式：PDF</div>
-                    <div class="audit-summary-content audit-summary-muted">状态：{"已就绪，可直接下载" if pdf_bytes else "生成失败"}</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-            if pdf_bytes:
-                st.download_button(
-                    label="⬇️ 下载审核报告 PDF",
-                    data=pdf_bytes,
-                    file_name=f"审核报告_{record_id_pdf}_{datetime.now().strftime('%Y%m%d')}.pdf",
-                    mime="application/pdf",
-                    use_container_width=True,
-                    key=f"dl_audit_pdf_{record_id_pdf}",
-                )
+                ticket = storage.get_ticket(state.selected_ticket_no, state.logged_in_user)
+            except PermissionError as error:
+                st.error(str(error))
+                st.button("新建预审", on_click=_start_over)
+                return
+            st.caption("已关联操作票 · " + ticket["ticket_no"])
+            plain(f"{ticket.get('equipment_name') or '设备未填写'} / {ticket.get('equipment_no') or '编号未填写'}"
+                  f"   ·   {ticket.get('current_status')} → {ticket.get('target_status')}")
+            st.button("取消关联", on_click=_start_over)
+        else:
+            with st.container(key="audit-examples"):
+                for col, (label, sample) in zip(st.columns(3), EXAMPLES.items()):
+                    col.button(label, on_click=_start_over, args=(sample,), width="stretch")
+        with st.container(border=True, key="audit-input"):
+            tasks = ["线路停送电", "主变停送电", "母线倒闸", "电容器投切", "开关检修", "接地刀闸操作", "其他操作"]
+            if state.get("audit_task_type") not in (None, *tasks):
+                tasks.append(state.audit_task_type)
+            task_type = st.selectbox("任务类型", tasks, key="audit_task_type", disabled=bool(ticket))
+            if ticket:
+                state.audit_command_text = ticket_material(ticket)
+            material = st.text_area("待查材料", placeholder="粘贴操作票或任务描述，也可以先选择上方示例。",
+                                    key="audit_command_text", height=165, disabled=bool(ticket))
+            st.caption("原文最多 8000 字。未关联票据时只核对输入文本，关联操作票请从「操作票管理」进入。")
+            start = st.button("开始智能审核", key="btn_run_audit", type="primary", width="stretch", icon=":material/fact_check:")
+        parent = ""
+    else:
+        record, result = run["record"], run["result"]
+        with st.container(border=True, key="review-material"):
+            section_header("本轮预审", str(record.get("timestamp") or record["created_at"])[:19].replace("T", " ") + " · " + (record["ticket_no"] or "独立文本"))
+            plain(record["command"])
+        if pending:
+            st.error(run["save_error"])
+            if st.button("重试保存报告", key="retry_save_audit"):
+                _persist(run, save_audit_record)
+                st.rerun()
+        else:
+            st.caption("已归档 · " + record["record_id"] + (" · 已同步冲突告警" if result["issues"] else ""))
+        show_result(result)
+        with st.container(border=True):
+            section_header("继续核对", "补充资料或更正文本后重新查证，每一轮都保留独立记录。")
+            revision = not record["ticket_no"] and st.checkbox("更正原文后复查", key="revise_" + record["record_id"])
+            if revision:
+                addition = st.text_area("更正后的完整材料", value=record["command"], height=160,
+                                        key="replacement_" + record["record_id"], max_chars=8000)
+                st.caption("本轮仅检查更正后的文本。上轮记录及已产生的告警仍保留，需另行处理。")
             else:
-                st.error(f"PDF 生成失败：{pdf_error}")
+                addition = st.text_area("补充资料", key="extra_" + record["record_id"], max_chars=2000,
+                                        placeholder="例如，票面初始状态为运行，监护人李工。")
+            left, right = st.columns([2, 1])
+            start = left.button("更正并复查" if revision else "补充并复查", type="primary", key="continue_review",
+                                disabled=pending, width="stretch")
+            right.button("新建预审", on_click=_start_over, disabled=pending, width="stretch")
+            if pending and st.checkbox("我已下载报告，放弃本轮未保存的记录"):
+                st.button("放弃并新建", on_click=_start_over)
+        with st.container(horizontal=True):
+            st.download_button("下载完整查证记录", data=json.dumps({**record, "agent_json": result}, ensure_ascii=False, indent=2),
+                               file_name=record["record_id"] + ".json", mime="application/json", icon=":material/download:")
+            try:
+                if state.get("review_pdf_id") != record["record_id"]:
+                    state.review_pdf_data = generate_audit_report_pdf(record, result)
+                    state.review_pdf_id = record["record_id"]
+                st.download_button("下载预审报告 PDF", data=state.review_pdf_data,
+                                   file_name=record["record_id"] + ".pdf", mime="application/pdf", icon=":material/picture_as_pdf:")
+            except Exception:
+                st.warning("PDF 暂不可用，可下载完整查证记录。")
+        if start and len(addition.strip()) < 2:
+            st.warning("请填写本轮新增的资料。")
+            return
+        if start and revision and addition.strip() == record["command"]:
+            st.warning("请先修改原文。")
+            return
+        material = addition.strip() if revision else record["command"] + "\n补充材料：" + addition.strip()
+        task_type = record["task_type"]
+        parent = record["record_id"]
+        ticket = {}
+        if start and record["ticket_no"]:
+            try:
+                ticket = storage.get_ticket(record["ticket_no"], state.logged_in_user)
+            except PermissionError as error:
+                st.error(str(error))
+                return
+            if ticket["updated_at"] != result.get("ticket_version"):
+                st.error("原票已变化，请从票据记录发起新的预审。")
+                return
 
-        if results.get("rag_results"):
-            st.divider()
-            st.markdown("#### 📚 RAG 检索相关规程")
-            for i, doc in enumerate(results["rag_results"], 1):
-                with st.expander(f"📌 {i}. 【{doc['category']}】{doc['title']}（相关度：{doc['score']:.2f}）"):
-                    st.markdown(doc["content"])
-
-        with st.expander("⭐ 完整决策理由", expanded=False):
-            st.markdown(results.get("decision", ""))
-
-        if risk == "HIGH":
-            st.markdown(
-                """
-                <div style="background:#ffebee;border:2px solid #ef4444;border-radius:10px;padding:16px;margin:16px 0;text-align:center;">
-                    <div style="font-size:1.2rem;font-weight:800;color:#c62828;">⚠️ 高危操作警告</div>
-                    <div style="color:#c62828;margin-top:8px;">此操作具有高风险，请严格执行操作票与监护制度，经主管领导审批后方可执行。</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
+    if st.button("查看审核历史", icon=":material/history:"):
+        state.pop("focused_audit", None)
+        state.current_page = "审核历史"
+        st.rerun()
+    if not start:
+        return
+    material = material.strip()
+    if not 4 <= len(material) <= 8000:
+        st.warning("整份材料需要 4 至 8000 字，请检查后提交。")
+        return
+    try:
+        with st.status("正在核对材料…", expanded=True) as status:
+            agent = make_agent(get_kb(), agent_key, api_base_url, model_name, thinking)
+            result = agent.run(material, ticket=ticket, task_type=task_type, on_progress=st.text)
+            delta = ""
+            if run:
+                old = run["result"]
+                delta = (f"与上一轮相比，待补项从 {len(old['questions'])} 项变为 {len(result['questions'])} 项，"
+                         f"冲突提示从 {len(old['issues'])} 项变为 {len(result['issues'])} 项。")
+                result["revision"] = "更正" if revision else "补充"
+                result["delta"] = delta
+                result["removed"] = [x for x in old["issues"] + old["questions"]
+                                     if x not in result["issues"] + result["questions"]]
+            record = as_record(result, text=material, task_type=task_type, owner=state.logged_in_user,
+                               ticket=ticket, station=state.get("station_name", ""), parent_id=parent)
+            run = {"record": record, "result": json.loads(record["agent_json"])}
+            state.last_audit_full = run
+            _persist(run, save_audit_record)
+            status.update(label="预审结束", state="complete", expanded=False)
+        st.rerun()
+    except Exception:
+        st.error("本轮未完成。请检查输入材料和知识库后重试。")

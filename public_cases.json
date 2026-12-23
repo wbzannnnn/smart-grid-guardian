@@ -1,0 +1,668 @@
+{
+  "version": 1,
+  "sources": {
+    "s01": {
+      "url": "https://sdb.nea.gov.cn/dtyw/tzgg/202309/t20230919_110078.html",
+      "agency": "国家能源局山东监管办公室",
+      "title": "2012年全省电力行业冬季安全检查情况通报"
+    },
+    "s02": {
+      "url": "https://sdb.nea.gov.cn/dtyw/hyxx/202309/t20230919_112447.html",
+      "agency": "国家能源局山东监管办公室",
+      "title": "国电山东电力有限公司电力建设施工安全专项整治行动调度会交流材料"
+    },
+    "s03": {
+      "url": "https://sdb.nea.gov.cn/dtyw/tzgg/202309/t20230919_110102.html",
+      "agency": "国家能源局山东监管办公室",
+      "title": "2013年全省电力迎峰度夏及防汛检查情况通报"
+    },
+    "s04": {
+      "url": "https://fjb.nea.gov.cn/dtyw/jgdt/202311/t20231110_200651.html",
+      "agency": "国家能源局福建监管办公室",
+      "title": "福建电监办六月份电力安全生产大检查情况通报"
+    },
+    "s05": {
+      "url": "https://nyj.xlgl.gov.cn/nyj/dblb/xzzfsxzd/gzdt/2023112009185458337/index.html",
+      "agency": "锡林郭勒盟能源局",
+      "title": "执法简报 〔2023〕第59期"
+    },
+    "s06": {
+      "url": "https://yjglj.luan.gov.cn/aqjg/pgt/5401645.html",
+      "agency": "六安市应急管理局",
+      "title": "关于六安市应急管理局2024年度安全生产监督检查计划完成情况的通报"
+    },
+    "s07": {
+      "url": "https://www.guanganqu.gov.cn/gaqrmzf/yjgl/pc/content/content_2051941886930235392.html",
+      "agency": "广安区人民政府",
+      "title": "广安龙台“10·7”一般触电事故调查报告"
+    },
+    "s08": {
+      "url": "https://nyj.xlgl.gov.cn/nyj/dblb/xzzfsxzd/gzdt/dfed61cea5f34dc7a17068927e4d7412/index.html",
+      "agency": "锡林郭勒盟能源局",
+      "title": "执法简报〔2022〕第88期"
+    },
+    "s09": {
+      "url": "https://nyj.jining.gov.cn/module/download/downfile.jsp?classid=0&filename=39a7c930c4084a97b3cddc2bc200edb7.pdf&showname=%E8%A1%8C%E6%94%BF%E6%89%A7%E6%B3%95%E4%BF%A1%E6%81%AF%E5%85%AC%E7%A4%BA%E8%A1%A8-20210927-1003.pdf",
+      "agency": "济宁市能源局",
+      "title": "行政执法信息公示表 · 2021 年 9 月 27 日至 10 月 3 日"
+    },
+    "s10": {
+      "url": "https://nyj.jining.gov.cn/module/download/downfile.jsp?classid=0&filename=7fd78e442d2645729faf7948f7601758.pdf&showname=20230306-0312%E8%A1%8C%E6%94%BF%E6%89%A7%E6%B3%95%E4%BF%A1%E6%81%AF%E5%85%AC%E7%A4%BA%E8%A1%A8.pdf",
+      "agency": "济宁市能源局",
+      "title": "行政执法信息公示表 · 2023 年 3 月 6 日至 12 日"
+    },
+    "s11": {
+      "url": "https://nyj.jining.gov.cn/module/download/downfile.jsp?classid=0&filename=fd808045e99846fd957e04719bbf5b26.pdf&showname=2025%E5%B9%B4%E7%85%A4%E7%9F%BF%E5%AE%89%E5%85%A8%E7%94%9F%E4%BA%A7%E8%A1%8C%E6%94%BF%E6%89%A7%E6%B3%95%E4%BF%A1%E6%81%AF%E5%85%AC%E7%A4%BA%E8%A1%A8-0120-0126.pdf",
+      "agency": "济宁市能源局",
+      "title": "行政执法信息公示表 · 2025 年 1 月 20 日至 26 日"
+    },
+    "s12": {
+      "url": "https://nyj.jining.gov.cn/module/download/downfile.jsp?classid=0&filename=c29ea2d2ad794c0b8e153041dd3193a0.pdf&showname=2024%E5%B9%B4%E7%85%A4%E7%9F%BF%E5%AE%89%E5%85%A8%E7%94%9F%E4%BA%A7%E8%A1%8C%E6%94%BF%E6%89%A7%E6%B3%95%E4%BF%A1%E6%81%AF%E5%85%AC%E7%A4%BA%E8%A1%A8-20240909-0915.pdf",
+      "agency": "济宁市能源局",
+      "title": "行政执法信息公示表 · 2024 年 9 月 9 日至 15 日"
+    },
+    "s13": {
+      "url": "https://nyj.jining.gov.cn/module/download/downfile.jsp?classid=0&filename=537da46fe2ed4443a1dc6e343138b72d.pdf&showname=20230612-0618%E8%A1%8C%E6%94%BF%E6%89%A7%E6%B3%95%E4%BF%A1%E6%81%AF%E5%85%AC%E7%A4%BA%E8%A1%A8.pdf",
+      "agency": "济宁市能源局",
+      "title": "行政执法信息公示表 · 2023 年 6 月 12 日至 18 日"
+    },
+    "s14": {
+      "url": "https://sdb.nea.gov.cn/ztzl/aqsczt/202310/t20231022_171992.html",
+      "agency": "国家能源局山东监管办公室",
+      "title": "国网威海供电公司吸取安全事故教训 护航电网迎峰度夏"
+    },
+    "s15": {
+      "url": "https://fgj.zhuhai.gov.cn/zwgk/tzgg/content/post_3669872.html",
+      "agency": "珠海市发展和改革局",
+      "title": "珠海市能源六大领域常见风险点及具体防范措施"
+    },
+    "s16": {
+      "url": "https://www.beijing.gov.cn/zhengce/zcjd/201905/t20190523_77031.html",
+      "agency": "北京市人民政府",
+      "title": "《北京市星级饭店安全生产规定》释解"
+    },
+    "s17": {
+      "url": "https://www.linshu.gov.cn/info/4963/224446.htm",
+      "agency": "临沭县人民政府",
+      "title": "临沭县供热服务有限公司供热首站运行规程"
+    },
+    "s18": {
+      "url": "https://hqc.hnie.edu.cn/info/1068/1084.htm",
+      "agency": "湖南工程学院",
+      "title": "水电服务中心规章制度汇编"
+    },
+    "s19": {
+      "url": "https://www.ybs.gov.cn/zzllms/zzllmstzgg/202601/t20260104_2705556.html",
+      "agency": "赤峰市元宝山区人民政府",
+      "title": "内蒙古大地云天化工有限公司“5·29”一般事故调查报告"
+    },
+    "s20": {
+      "url": "https://swj.yueyang.gov.cn/uploadfiles/201606/20160617105944732.pdf",
+      "agency": "岳阳市水利局",
+      "title": "农村水电站安全生产标准化评审报告 · 平江县水力发电有限公司"
+    },
+    "s21": {
+      "url": "https://www.sepc.edu.cn/html/dzwz/1838516608960696320.html",
+      "agency": "山东电力高等专科学校",
+      "title": "《变电站仿真实训》作业步骤"
+    },
+    "s22": {
+      "url": "https://www.baoshan.gov.cn/info/7862/2314964.htm",
+      "agency": "保山市人民政府",
+      "title": "关于学习华北能源监管局通报两起人身伤亡事故案例"
+    },
+    "s23": {
+      "url": "https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web1830/site/attach/0/a38652a4185e43bab7efc56a12e0887c.pdf",
+      "agency": "浙江省政府网站公开附件",
+      "title": "水电站安全检查隐患反馈表 · 2022 年 3 月"
+    },
+    "s24": {
+      "url": "https://zjjcmspublic.oss-cn-hangzhou-zwynet-d01-a.internet.cloud.zj.gov.cn/jcms_files/jcms1/web3028/site/attach/0/67e6bb59a5be4d67966edbf4b4da373e.pdf",
+      "agency": "浙江省水利厅",
+      "title": "浙江省水利工程标准化管理验收办法 · 2017 年版"
+    },
+    "s25": {
+      "url": "https://yjglj.yueyang.gov.cn/6026/6053/content_424045.html",
+      "agency": "岳阳市应急管理局",
+      "title": "长岭分公司“5·29”触电事故调查报告"
+    },
+    "s26": {
+      "url": "https://www.huining.gov.cn/xxgk/xzxxgk/hjczn/fdzdgknr/cwgk/dzc/cwgk/art/2023/art_557cf74449fa4cb79ff0ba9c9846c977.html",
+      "agency": "会宁县人民政府",
+      "title": "生产现场作业“八不干”"
+    },
+    "s27": {
+      "url": "https://www.shanghai.gov.cn/nw12344/20200813/0001-12344_56854.html",
+      "agency": "上海市人民政府",
+      "title": "上海市水务局印发《关于进一步加强本市水闸精细化管理的实施意见》的通知"
+    },
+    "s28": {
+      "url": "https://www.yandu.gov.cn/art/2026/5/18/art_33155_4425575.html",
+      "agency": "盐城市盐都区人民政府",
+      "title": "盐龙街道排涝站养护及市场化运行服务采购需求征求意见公示"
+    },
+    "s29": {
+      "url": "https://sdb.nea.gov.cn/dtyw/jgdt/202309/t20230919_108704.html",
+      "agency": "国家能源局山东监管办公室",
+      "title": "山东能源监管办创新监管方式 成功组织全省电力行业安全生产交叉检查活动"
+    },
+    "s30": {
+      "url": "https://henb.nea.gov.cn/dtyw/tzgg/202401/t20240109_226544.html",
+      "agency": "国家能源局河南监管办公室",
+      "title": "国家能源局河南监管办公室 河南省发展和改革委员会关于开展全省电力行业安全生产集中整治工作的通知"
+    },
+    "s31": {
+      "url": "https://sdb.nea.gov.cn/dtyw/tzgg/202309/t20230919_109958.html",
+      "agency": "国家能源局山东监管办公室",
+      "title": "山东省电力迎峰度夏及全运保电安全检查情况通报"
+    },
+    "s32": {
+      "url": "https://www.zjg.gov.cn/zjgszwz/fgw01kpcpuegmqtmt/201905/f2143a8c12374239a682a37ba418a146.shtml",
+      "agency": "张家港市发展和改革委员会",
+      "title": "张电安办〔2019〕6号关于春季电力安全生产专项检查工作情况的通报"
+    },
+    "s33": {
+      "url": "https://nyj.jining.gov.cn/art/2021/12/9/art_4206_2704735.html",
+      "agency": "济宁市能源局",
+      "title": "济宁市能源综合执法支队2020年事业单位法人登记管理信息公开"
+    },
+    "s34": {
+      "url": "https://henb.nea.gov.cn/dtyw/tzgg/202401/t20240109_225860.html",
+      "agency": "国家能源局河南监管办公室",
+      "title": "关于河南省电力行业百日安全督查检查情况的通报"
+    },
+    "s35": {
+      "url": "https://yjglj.beijing.gov.cn/art/2023/7/21/art_9826_645732.html",
+      "agency": "北京市应急管理局",
+      "title": "电力企业基础管理工作介绍"
+    },
+    "s36": {
+      "url": "https://zfxxgk.nea.gov.cn/2017-04/05/c_1310642678.htm",
+      "agency": "国家能源局综合司",
+      "title": "国家能源局综合司关于强化输煤及制粉系统和防腐工作安全措施落实 有效防范人身事故的通知 国能综安全〔2017〕219号-国家能源局网站"
+    }
+  },
+  "cases": [
+    {
+      "id": "A01",
+      "source": "s01",
+      "category": "抽查问题",
+      "excerpt": "操作票操作人、监护人操作完成后未签字",
+      "expected": [
+        "signature"
+      ],
+      "set": "regression"
+    },
+    {
+      "id": "A02",
+      "source": "s02",
+      "category": "抽查问题",
+      "excerpt": "操作票漏项、并项、操作项目表述不具体",
+      "expected": [
+        "steps"
+      ],
+      "set": "regression"
+    },
+    {
+      "id": "A03",
+      "source": "s03",
+      "category": "抽查问题",
+      "excerpt": "危险点分析和安全措施填写不全",
+      "expected": [
+        "fields"
+      ],
+      "set": "regression"
+    },
+    {
+      "id": "A04",
+      "source": "s04",
+      "category": "抽查问题",
+      "excerpt": "工作票和操作票未及时检查评价",
+      "expected": [
+        "review"
+      ],
+      "set": "regression"
+    },
+    {
+      "id": "A05",
+      "source": "s05",
+      "category": "抽查问题",
+      "excerpt": "倒闸操作票内容有涂改现象",
+      "expected": [
+        "alteration"
+      ],
+      "set": "regression"
+    },
+    {
+      "id": "A06",
+      "source": "s05",
+      "category": "抽查问题",
+      "excerpt": "双编号名称与柜号不一致",
+      "expected": [
+        "identifier"
+      ],
+      "set": "regression"
+    },
+    {
+      "id": "A07",
+      "source": "s06",
+      "category": "抽查问题",
+      "excerpt": "35kv倒闸操作票监护人未签字",
+      "expected": [
+        "signature"
+      ],
+      "set": "regression"
+    },
+    {
+      "id": "A08",
+      "source": "s07",
+      "category": "抽查问题",
+      "excerpt": "登高作业未填写操作票",
+      "expected": [
+        "missing_ticket"
+      ],
+      "set": "regression"
+    },
+    {
+      "id": "A09",
+      "source": "s08",
+      "category": "抽查问题",
+      "excerpt": "停送电操作票：未明确停电位置",
+      "expected": [
+        "fields"
+      ],
+      "set": "regression"
+    },
+    {
+      "id": "A10",
+      "source": "s09",
+      "page": 4,
+      "category": "抽查问题",
+      "excerpt": "电气倒闸操作票受令人未签字",
+      "expected": [
+        "signature"
+      ],
+      "set": "regression"
+    },
+    {
+      "id": "A11",
+      "source": "s10",
+      "page": 6,
+      "category": "抽查问题",
+      "excerpt": "仅办理工作票，未办理倒闸操作票",
+      "expected": [
+        "missing_ticket"
+      ],
+      "set": "regression"
+    },
+    {
+      "id": "A12",
+      "source": "s11",
+      "page": 5,
+      "category": "抽查问题",
+      "excerpt": "操作票为不合格票，未严格执行倒闸操作票制度",
+      "expected": [
+        "process"
+      ],
+      "set": "regression"
+    },
+    {
+      "id": "A13",
+      "source": "s12",
+      "page": 5,
+      "category": "抽查问题",
+      "excerpt": "变电所作业人员未按照操作票流程",
+      "expected": [
+        "process"
+      ],
+      "set": "regression"
+    },
+    {
+      "id": "A14",
+      "source": "s13",
+      "page": 19,
+      "category": "抽查问题",
+      "excerpt": "检修操作票中缺少送电前的确认操作",
+      "expected": [
+        "steps"
+      ],
+      "set": "regression"
+    },
+    {
+      "id": "B01",
+      "source": "s14",
+      "category": "对照片段",
+      "excerpt": "按操作票管理规定对操作票的拟票、审票、下票",
+      "expected": [],
+      "set": "regression"
+    },
+    {
+      "id": "B02",
+      "source": "s15",
+      "category": "对照片段",
+      "excerpt": "严禁无票操作、擅自修改操作票",
+      "expected": [],
+      "set": "regression"
+    },
+    {
+      "id": "B03",
+      "source": "s16",
+      "category": "对照片段",
+      "excerpt": "正确填写和使用倒闸操作票",
+      "expected": [],
+      "set": "regression"
+    },
+    {
+      "id": "B04",
+      "source": "s17",
+      "category": "对照片段",
+      "excerpt": "操作票不准涂改",
+      "expected": [],
+      "set": "regression"
+    },
+    {
+      "id": "B05",
+      "source": "s18",
+      "category": "对照片段",
+      "excerpt": "操作票填好后，经操作人，监护人共同审核无误后签字",
+      "expected": [],
+      "set": "regression"
+    },
+    {
+      "id": "C01",
+      "source": "s19",
+      "category": "真实任务节选",
+      "excerpt": "作业内容：总降66KV马天2线线路由运行转检修",
+      "expected": [],
+      "state": [
+        "运行",
+        "检修"
+      ],
+      "ids": [],
+      "missing": [
+        "监护"
+      ],
+      "set": "regression"
+    },
+    {
+      "id": "C02",
+      "source": "s20",
+      "page": 125,
+      "category": "真实任务节选",
+      "excerpt": "二级1G并网运行",
+      "expected": [],
+      "state": [
+        "",
+        "运行"
+      ],
+      "ids": [
+        "1G"
+      ],
+      "missing": [
+        "监护",
+        "初始"
+      ],
+      "set": "regression"
+    },
+    {
+      "id": "C03",
+      "source": "s20",
+      "page": 134,
+      "category": "调度指令节选",
+      "excerpt": "浯黄线400线路由检修转运行",
+      "expected": [],
+      "state": [
+        "检修",
+        "运行"
+      ],
+      "ids": [
+        "400"
+      ],
+      "missing": [
+        "监护"
+      ],
+      "set": "regression"
+    },
+    {
+      "id": "D01",
+      "source": "s21",
+      "category": "实训样票",
+      "excerpt": "操作任务：220kV兴党线213开关由运行转为检修",
+      "expected": [],
+      "state": [
+        "运行",
+        "检修"
+      ],
+      "ids": [
+        "213"
+      ],
+      "missing": [
+        "监护"
+      ],
+      "set": "regression"
+    },
+    {
+      "id": "E01",
+      "source": "s22",
+      "category": "抽查问题",
+      "excerpt": "在无操作票的情况下，擅自扩大工作范围",
+      "expected": [
+        "missing_ticket"
+      ],
+      "set": "challenge"
+    },
+    {
+      "id": "E02",
+      "source": "s23",
+      "category": "检查表记录",
+      "excerpt": "否有制度，未执行",
+      "expected": [
+        "process"
+      ],
+      "set": "challenge",
+      "page": 1,
+      "pages": [
+        1,
+        2,
+        3,
+        4,
+        12,
+        14,
+        15,
+        16,
+        17,
+        18,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        32,
+        33,
+        38,
+        39,
+        43,
+        47
+      ],
+      "format": "table"
+    },
+    {
+      "id": "E03",
+      "source": "s23",
+      "category": "检查表记录",
+      "excerpt": "是执行不规范",
+      "expected": [
+        "process"
+      ],
+      "set": "challenge",
+      "page": 13,
+      "pages": [
+        13,
+        19,
+        21,
+        23,
+        40
+      ],
+      "format": "table"
+    },
+    {
+      "id": "E04",
+      "source": "s23",
+      "category": "检查表记录",
+      "excerpt": "是有制度，未执行或不规范",
+      "expected": [
+        "process"
+      ],
+      "set": "challenge",
+      "page": 22,
+      "pages": [
+        22
+      ],
+      "format": "table"
+    },
+    {
+      "id": "E05",
+      "source": "s23",
+      "category": "检查表记录",
+      "excerpt": "否未执行",
+      "expected": [
+        "process"
+      ],
+      "set": "challenge",
+      "page": 31,
+      "pages": [
+        31,
+        34,
+        35,
+        44,
+        45,
+        46,
+        48,
+        49,
+        50
+      ],
+      "format": "table"
+    },
+    {
+      "id": "F01",
+      "source": "s24",
+      "category": "对照片段",
+      "excerpt": "未使用操作票的，每发现一次扣0.5分",
+      "expected": [],
+      "set": "challenge",
+      "page": 43
+    },
+    {
+      "id": "F02",
+      "source": "s25",
+      "category": "对照片段",
+      "excerpt": "严格执行《电气车间操作票、工作票管理规定》",
+      "expected": [],
+      "set": "challenge"
+    },
+    {
+      "id": "F03",
+      "source": "s26",
+      "category": "对照片段",
+      "excerpt": "并使用经事先审核合格的操作票",
+      "expected": [],
+      "set": "challenge"
+    },
+    {
+      "id": "F04",
+      "source": "s27",
+      "category": "对照片段",
+      "excerpt": "运行值班制度、交接班制度、操作票制度、设备管理制度",
+      "expected": [],
+      "set": "challenge"
+    },
+    {
+      "id": "F05",
+      "source": "s28",
+      "category": "对照片段",
+      "excerpt": "运行规程（操作票、工作票、口头命令制度",
+      "expected": [],
+      "set": "challenge"
+    },
+    {
+      "id": "G01",
+      "source": "s29",
+      "category": "制度执行问题",
+      "excerpt": "“两票三制”执行不严格",
+      "expected": [
+        "process"
+      ],
+      "set": "process"
+    },
+    {
+      "id": "G02",
+      "source": "s30",
+      "category": "制度执行问题",
+      "excerpt": "“两票三制”未能严格执行",
+      "expected": [
+        "process"
+      ],
+      "set": "process"
+    },
+    {
+      "id": "G03",
+      "source": "s31",
+      "category": "制度执行问题",
+      "excerpt": "“两票”填写不认真、执行不规范",
+      "expected": [
+        "process"
+      ],
+      "set": "process"
+    },
+    {
+      "id": "G04",
+      "source": "s32",
+      "category": "制度执行问题",
+      "excerpt": "两票管理不严、执行不规范",
+      "expected": [
+        "process"
+      ],
+      "set": "process"
+    },
+    {
+      "id": "G05",
+      "source": "s33",
+      "category": "制度执行问题",
+      "excerpt": "“两票三制”未落实，工作票执行不到位",
+      "expected": [
+        "process"
+      ],
+      "set": "process"
+    },
+    {
+      "id": "G06",
+      "source": "s34",
+      "category": "对照片段",
+      "excerpt": "“两票三制”执行到位",
+      "expected": [],
+      "set": "process"
+    },
+    {
+      "id": "G07",
+      "source": "s35",
+      "category": "对照片段",
+      "excerpt": "规范“两票三制”等基础管理工作",
+      "expected": [],
+      "set": "process"
+    },
+    {
+      "id": "G08",
+      "source": "s36",
+      "category": "对照片段",
+      "excerpt": "要严格“两票三制”，强化现场作业组织管理",
+      "expected": [],
+      "set": "process"
+    }
+  ],
+  "table": {
+    "key": "（操作票、工作票）是否执行",
+    "label": "两票执行情况"
+  }
+}

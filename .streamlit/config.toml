@@ -1,8 +1,16 @@
-﻿[server]
+[server]
 headless = true
-address = "0.0.0.0"
-enableCORS = false
+address = "127.0.0.1"
+enableCORS = true
 enableXsrfProtection = true
 
 [browser]
 gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#00796f"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f1f5f8"
+textColor = "#162e43"
+font = "sans serif"
