@@ -1,5 +1,6 @@
 """Read-only inspection of a single task. Model tools have no access to arbitrary ticket IDs."""
 import json
+from knowledge_base import matching_keywords, normalize, section_match
 import re
 from dataclasses import dataclass, field
 
@@ -20,7 +21,7 @@ DATE_OR_TIME = re.compile(
     r"|\d{4}年|\d{1,2}月|\d{1,2}[日时分秒点])(?![a-zA-Z])")
 LABELS = {
     "inspect": "检查票面资料", "check_rules": "核对规则", "search": "检索规程",
-    "read": "读取规程原文", "compare": "比对票据字段", "model": "模型查证",
+    "read": "读取知识库片段", "compare": "比对票据字段", "model": "模型查证",
     "fallback": "本地接管", "verify": "核验引用", "finish": "生成预审记录",
 }
 TOPICS = ("操作票", "验电", "接地", "分类", "隔离开关", "断路器", "母线", "线路", "变压器",
@@ -36,7 +37,7 @@ def tool(name, description, **fields):
 
 TOOLS = [
     tool("search", "按当前材料中的主题检索本地规程，零命中时可换词，最多三次。", query="简短关键词"),
-    tool("read", "按检索返回的文档编号查看原文片段，引用前必须读取。", doc_id="检索命中的编号"),
+    tool("read", "按检索返回的文档编号查看知识库片段，引用前必须读取。", doc_id="检索命中的编号"),
     tool("compare", "对照用户选中的操作票字段，核查缺项及不一致。"),
 ]
 
@@ -217,7 +218,7 @@ class Evidence:
                 extra = [term for term in self.audit_keywords() if term not in q]
             lookup = " ".join([q] + extra)
             try:
-                rows = self.kb.search(lookup, top_k=4, use_llm_embed=False)
+                rows = self.kb.search(lookup, top_k=12, use_llm_embed=False)
             except Exception:
                 self.error = True
                 self.log(name, "知识库读取失败", origin=origin)
@@ -228,6 +229,8 @@ class Evidence:
                     continue
                 self.hits.setdefault(row["id"], row)
                 found.append({"id": row["id"], "标题": row["title"]})
+                if len(found) == 4:
+                    break
             detail = f"「{q}」" + (" + " + "、".join(extra) if extra else "")
             self.log(name, f"{detail} 命中 {len(found)} 条", origin=origin, result=found, query=q, keywords=extra)
             return {"匹配": found}
@@ -253,14 +256,34 @@ class Evidence:
                                         category=row["category"], source=row.get("source", "builtin"),
                                         offset=start, match_offset=hit - start,
                                         score=round(float(row["score"]), 4))
+            if row.get("reference"):
+                self.sources[doc_id]["reference"] = row["reference"]
+            if row.get("origin"):
+                self.sources[doc_id]["origin"] = row["origin"]
             self.log(name, f"{doc_id} · {row['title']}", origin=origin)
-            return {"id": doc_id, "原文": excerpt}
+            reply = {"id": doc_id, "原文": excerpt}
+            if row.get("reference"):
+                ref = row["reference"]
+                reply["类型"] = "资料核对卡，非规程原文"
+                reply["查阅位置"] = ref["version"] + " " + ref["locator"]
+            return reply
         raise ValueError("工具不可用、重复调用或已达限额")
 
     def relevant(self, row):
         # Reject single-character coincidences and results unrelated to the original input.
         text = " ".join([self.text.lower()] + self.audit_keywords())
         content = (row["title"] + row["content"]).lower()
+        if row.get("source") == "reference":
+            if normalize(row["id"]) in normalize(text) or section_match(row, normalize(text)) or matching_keywords(row, text):
+                return True
+            if self.mode == "qa":
+                # A shared question stem (e.g. "为什么") in the body isn't topic evidence.
+                title = normalize(row["title"])
+                useful = [word for word in TOPICS if word not in ("开关", "分类", "核对")]
+                if any(word in text and word in title for word in useful):
+                    return True
+                return any(text[i:i+3] in title and text[i:i+3] not in ("为什么", "是什么", "有哪些", "指什么", "什么是")
+                           for i in range(len(text)-2) if text[i:i+3].isalnum())
         if row.get("source") == "user":
             title = row["title"].strip().lower()
             if len(title) >= 2 and title in text:
@@ -291,5 +314,8 @@ class Evidence:
                 if self.hits or self.error:
                     break
         if not self.sources:
-            for doc_id in list(self.hits)[:2]:
+            selected = list(self.hits)[:2]
+            if self.mode == "qa" and selected and re.match(r"^[A-Z]{2}\d{2}(?:\s|$)", self.text.strip(), re.I):
+                selected = selected[:1]
+            for doc_id in selected:
                 self.execute("read", {"doc_id": doc_id}, "本地")

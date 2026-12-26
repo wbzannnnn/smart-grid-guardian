@@ -14,6 +14,7 @@ SYSTEM = """你是中文操作票资料预审助手，仅做材料查证。你�
 先检查给出的缺项和规则提示。预审优先查票面填写、设备标识、监护签名等与缺项直接相关的资料。禁止拿操作步骤当作票面填写依据。区分材料中未提及的信息与规程的明文要求。有原票时调用 compare。必须调用 search 检索与材料最相关的关键词，再用 read 阅读命中条目。
 根据检索结果选择下一步。如无匹配，改用不同的简短关键词再查一次。只读必要条目，通常 1–2 条。
 完成后仅返回 JSON 对象 {"summary":"不超过180字的资料复核意见或问题回答","citations":[{"id":"原文编号","quote":"逐字复制的连续原文片段"}],"questions":["一条需要用户补充的具体信息"]}。
+标为资料核对卡的是项目编写的审查提示，其中的引文只对应本地卡片，不得宣称是法规逐字原文、发布操作步骤或直接据此认定违规。
 只引用本轮 read 返回的编号和文字，不用省略号，引用长度 6–140 字，最多 4 条。未找到依据时 citations 为空。
 只陈述可核实事实或疑点。不臆造条款或编号。questions 仅用于可选追问，最多 2 条。问答模式或已提供资料的项目不要追问。独立文本也是有效材料，不要求提供整张票。"""
 
@@ -149,8 +150,14 @@ class ReviewAgent:
         else:
             citations = [{"id": key, "quote": local_quote(row)} for key, row in ev.sources.items()]
             questions = []
-            summary = ("已提取相关原文，请结合原始票据逐条核对。" if citations
-                       else "没有找到可核实的规程依据，请补充关键词或由管理员维护知识库。")
+            if not citations:
+                summary = "没有找到可核实的资料，请补充关键词或由管理员维护知识库。"
+            elif mode == "qa" and ev.sources[citations[0]["id"]].get("reference"):
+                summary = citations[0]["quote"]
+            elif any(s.get("reference") for s in ev.sources.values()):
+                summary = "已找到相关资料核对卡。请按标注的条款查阅原文，适用性由人工确认。"
+            else:
+                summary = "已提取知识库片段，请结合原始材料逐条核对。"
         issues = ev.issues + ev.contradictions
         gaps = list(dict.fromkeys(ev.missing))
         if mode == "qa":

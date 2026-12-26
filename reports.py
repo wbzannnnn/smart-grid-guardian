@@ -153,11 +153,30 @@ def generate_audit_report_pdf(audit_data: Dict, results: Dict) -> bytes:
 
     if is_agent:
         story.append(Paragraph("仅供资料复核，不构成操作许可。未连接现场设备。", styles["warning"]))
+        from knowledge_catalog import KINDS, official_url
+        from reportlab.platypus import KeepTogether
+
         citations = []
         for ref in results.get("citations", []):
             row = results.get("sources", {}).get(ref["id"], {})
-            source = "内置示例" if row.get("source") == "builtin" else "自定义资料"
-            citations.append(f"[{ref['id']}] {row.get('title', '')} · {source}\n“{ref['quote']}”")
+            source = KINDS.get(row.get("source"), "历史材料")
+            title = f"[{ref['id']}] {row.get('title', '')} · {source}"
+            meta = row.get("reference")
+            heading = _pdf_text(title)
+            if meta:
+                link = meta["url"] + (f"#page={meta['page']}" if meta.get("page") else "")
+                target = f"PDF 第 {meta['page']} 页" if meta.get("page") else "来源网页"
+                if official_url(link):
+                    heading += f'　<a href="{html.escape(link)}" color="#2658ce"><u>{target}</u></a>'
+                heading += "<br/>" + _pdf_text(f"{meta['title']} · {meta['version']} · {meta['locator']}")
+            elif row.get("origin"):
+                heading += "<br/>" + _pdf_text(row["origin"])
+            citations.append(KeepTogether([
+                Paragraph(heading, styles["body"]),
+                Paragraph(_pdf_text("“" + ref["quote"] + "”"), styles["body"]),
+                *([Paragraph(_pdf_text(meta["scope"]), styles["small"])] if meta else []),
+                Spacer(1, 2*mm),
+            ]))
         for label, value in (
                 ("材料摘要", results["summary"]),
                 ("本轮变化", results.get("delta")),
@@ -166,15 +185,20 @@ def generate_audit_report_pdf(audit_data: Dict, results: Dict) -> bytes:
                                             for item in results.get("signals", []))),
                 ("待补充材料", "\n".join(results["questions"]) or "无已识别缺项"),
                 ("可选追问", "\n".join(results.get("suggestions", []))),
-                ("原文依据", "\n\n".join(citations) or audit_data.get("rag_context") or "暂无依据"),
+                ("查证依据", citations or audit_data.get("rag_context") or "暂无依据"),
                 ("人工复核人", audit_data.get("reviewer")),
                 ("复核意见", audit_data.get("review_note")),
                 ("查证状态", results["warning"] or "已完成本轮查证"),
                 ("工具记录", "\n".join(x["label"] + " · " + x["detail"] for x in results["trace"]))):
             if not value:
                 continue
-            story.append(Paragraph(label, styles["section"]))
-            story.append(Paragraph(_pdf_text(value), styles["body"]))
+            heading = Paragraph(label, styles["section"])
+            heading.keepWithNext = True
+            story.append(heading)
+            if value is citations:
+                story.extend(citations)
+            else:
+                story.append(Paragraph(_pdf_text(value), styles["body"]))
         doc.build(story, onFirstPage=_page_footer, onLaterPages=_page_footer)
         return buf.getvalue()
 

@@ -6,7 +6,7 @@ from review_agent import LABELS
 
 import streamlit as st
 
-from ui_helpers import empty_state, page_header, section_header, status_badge
+from ui_helpers import empty_state, navigate, page_header, section_header, status_badge
 
 
 def _record_text(value):
@@ -22,29 +22,27 @@ def render_audit_history_page(*, get_audit_records, risk_label_and_color):
 
     focused = st.session_state.get("focused_audit")
     if focused:
-        st.caption("正在查看关联的预审记录")
-        if st.button("返回完整列表"):
-            st.session_state.pop("focused_audit", None)
-            st.rerun()
-    with st.container(border=True):
-        col_filter1, col_filter2, col_page = st.columns([1, 3, 1])
-        with col_filter1:
-            filter_result = st.selectbox(
-                "审核结果",
-                ["全部", "NEEDS_INFO", "REVIEW", "NO_EVIDENCE", "DENY", "ALLOW"],
-                format_func=lambda value: {**LABELS, "全部": "全部结果", "DENY": "规则冲突 / 历史拒绝"}[value],
-                key="hist_filter", disabled=bool(focused),
-            )
-        with col_filter2:
-            search_cmd = st.text_input("搜索操作指令", placeholder="输入设备名称或指令关键词", key="hist_search", disabled=bool(focused))
+        st.button("返回完整列表", icon=":material/arrow_back:", on_click=navigate, args=("审核历史",))
+    else:
+        with st.container(border=True):
+            col_filter1, col_filter2, col_page = st.columns([1, 3, 1])
+            with col_filter1:
+                filter_result = st.selectbox(
+                    "审核结果",
+                    ["全部", "NEEDS_INFO", "REVIEW", "NO_EVIDENCE", "DENY", "ALLOW"],
+                    format_func=lambda value: {**LABELS, "全部": "全部结果", "DENY": "规则冲突 / 历史拒绝"}[value],
+                    key="hist_filter",
+                )
+            with col_filter2:
+                search_cmd = st.text_input("搜索操作指令", placeholder="输入设备名称或指令关键词", key="hist_search")
 
-        open_only = st.checkbox("仅看最新且未登记意见的预审", key="open_reviews", disabled=bool(focused))
-        filters = (filter_result, search_cmd.strip(), open_only, focused)
-        if st.session_state.get("history_filters") != filters:
-            st.session_state.history_filters = filters
-            st.session_state.history_page = 1
-        with col_page:
-            page = st.number_input("页码", min_value=1, step=1, key="history_page", disabled=bool(focused))
+            open_only = st.checkbox("仅看最新且未登记意见的预审", key="open_reviews")
+            filters = (filter_result, search_cmd.strip(), open_only, focused)
+            if st.session_state.get("history_filters") != filters:
+                st.session_state.history_filters = filters
+                st.session_state.history_page = 1
+            with col_page:
+                page = st.number_input("页码", min_value=1, step=1, key="history_page")
 
     try:
         rows = get_audit_records(record_id=focused, limit=1) if focused else get_audit_records(
@@ -70,20 +68,16 @@ def render_audit_history_page(*, get_audit_records, risk_label_and_color):
     def next_page():
         st.session_state.history_page += 1
 
-    allow_count = sum(1 for record in filtered if (record.get("decision") or record.get("result")) == "ALLOW")
-    deny_count = sum(r.get("decision") == "DENY" for r in filtered)
-    list_info, previous_col, next_col = st.columns([4, 1, 1])
-    with list_info:
-        st.caption(f"第 {page} 页 · 本页 {len(filtered)} 条 · 历史通过 {allow_count} / 冲突或历史拒绝 {deny_count} · 按最新审核排序")
-    with previous_col:
-        st.button("上一页", on_click=previous_page, disabled=page <= 1, width="stretch", key="history_previous")
-    with next_col:
-        st.button("下一页", on_click=next_page, disabled=len(rows) <= 20, width="stretch")
+    if not focused:
+        list_info, previous_col, next_col = st.columns([4, 1, 1], vertical_alignment="center")
+        list_info.caption(f"第 {page} 页 · 本页 {len(filtered)} 条 · 按最新审核排序")
+        previous_col.button("上一页", on_click=previous_page, disabled=page <= 1, width="stretch", key="history_previous")
+        next_col.button("下一页", on_click=next_page, disabled=len(rows) <= 20, width="stretch")
 
     if not filtered:
         empty_state("暂无符合条件的审核记录", "调整筛选条件或页码，也可以返回操作审核开始新的审核。")
     else:
-        for record in filtered:
+        for position, record in enumerate(filtered):
             result = record.get("result") or record.get("decision", "DENY")
             allowed = result == "ALLOW"
             risk = record.get("risk_level", "MEDIUM")
@@ -92,10 +86,11 @@ def render_audit_history_page(*, get_audit_records, risk_label_and_color):
             display_time = str(record.get("created_at", "") or record.get("timestamp", ""))[:19].replace("T", " ")
             record_id = str(record.get("record_id", "") or record.get("ticket_no", ""))
 
-            with st.container(border=True):
+            with st.container(border=True, key="archive-" + record_id):
                 record_main, record_status = st.columns([4, 1])
                 with record_main:
-                    _record_text(record.get("command", ""))
+                    command = record.get("command", "") or ""
+                    _record_text(command if focused or len(command) <= 140 else command[:140] + "…")
                     st.caption(" · ".join(str(value) for value in [
                         display_time or "时间未记录",
                         record.get("task_type") or "任务类型未记录",
@@ -108,7 +103,15 @@ def render_audit_history_page(*, get_audit_records, risk_label_and_color):
                     else:
                         st.markdown(status_badge("历史通过" if allowed else "历史拒绝", "neutral")
                                     + " " + status_badge(risk_name, risk_tone), unsafe_allow_html=True)
-                with st.expander(f"查看完整详情 · {record_id}", expanded=bool(focused)):
+                # Prefetch the first detail only. Load other records when explicitly expanded.
+                lazy = position > 0
+                with st.expander("查看完整详情", expanded=bool(focused), key=("focus_" if focused else "detail_") + record_id,
+                                 on_change="rerun" if lazy else "ignore") as detail:
+                    if lazy and not detail.open:
+                        continue
+                    st.caption("审核编号 · " + record_id)
+                    if not focused and len(command) > 140:
+                        _record_text(command)
                     if record.get("agent_json"):
                         if record.get("parent_id") and st.button("查看上一轮", key="parent_" + record_id):
                             st.session_state.focused_audit = record["parent_id"]
@@ -172,6 +175,4 @@ def render_audit_history_page(*, get_audit_records, risk_label_and_color):
                         st.markdown("**规程依据**")
                         _record_text(record["rag_context"])
 
-    if st.button("返回操作审核"):
-        st.session_state.current_page = "操作审核"
-        st.rerun()
+    st.button("返回操作审核", on_click=navigate, args=("操作审核",))

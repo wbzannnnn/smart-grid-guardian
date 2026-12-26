@@ -6,6 +6,7 @@ openai>=1.60,<2
 httpx>=0.27,<1
 pydantic>=2.10,<3
 pandas>=2.2,<3
+altair>=5.4,<7
 numpy>=1.26,<3
 reportlab>=4.2,<5
 pypdf>=6.0,<7

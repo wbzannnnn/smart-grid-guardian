@@ -1,4 +1,3 @@
-import base64
 import html
 import os
 import re
@@ -8,15 +7,24 @@ import streamlit as st
 
 _BASE_DIR = os.path.dirname(__file__)
 
-BRAND_MARK = '<svg viewBox="0 0 32 34" fill="none" aria-hidden="true"><path d="M16 2 29 7v10c0 6-5 11-13 15C8 28 3 23 3 17V7Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M18 6 9 18h6l-1 9 9-13h-6Z" fill="currentColor"/></svg>'
+_MARK = ('<svg viewBox="0 0 32 32" fill="none" aria-hidden="true">'
+         '<path d="M16 2 28 6.4v8.7C28 22 22.8 27.1 16 30c-6.8-2.9-12-8-12-14.9V6.4Z" '
+         'stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'
+         '<path d="m18.8 6-10 11.6h6.4l-1.8 8.5L23.6 14h-6.4Z" fill="currentColor"/></svg>')
 
 
-@lru_cache(maxsize=1)
-def grid_scene() -> str:
-    """Embed the local illustration without requiring a static file server."""
-    with open(os.path.join(_BASE_DIR, "assets", "grid-scene.svg"), "rb") as source:
-        image = base64.b64encode(source.read()).decode("ascii")
-    return f'<img class="grid-scene" alt="" src="data:image/svg+xml;base64,{image}">'
+def brand():
+    return (f'<div class="brand-lockup"><span class="brand-mark">{_MARK}</span>'
+            '<div><div class="brand-name">智电卫士</div>'
+            '<div class="brand-sub">SMART GRID GUARDIAN</div></div></div>')
+
+
+def navigate(page, *, focus=None):
+    """Use this as an on_click callback to avoid an extra full Streamlit rerun."""
+    st.session_state.pop("focused_audit", None)
+    if focus:
+        st.session_state.focused_audit = focus
+    st.session_state.current_page = page
 
 
 @lru_cache(maxsize=32)

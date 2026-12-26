@@ -118,7 +118,7 @@ def render_public_cases_page(*, api_key, api_base_url, model_name, thinking):
     run, note = st.columns([1, 2], vertical_alignment="center")
     if run.button("运行全部公开案例", key="public_run", type="primary", width="stretch"):
         _batch(catalog, state)
-    note.caption("批量测试使用本地规则和内置示例，无需密钥，不会产生模型费用。")
+    note.caption("批量测试使用本地规则和资料核对卡，无需密钥，不会产生模型费用。")
     reports = state.get("public_results", {})
     if reports:
         _summary(catalog, reports, state.get("derived_results", []), baseline)
@@ -155,7 +155,7 @@ def render_public_cases_page(*, api_key, api_base_url, model_name, thinking):
         if online.button("用模型复测本条", key="public_online", disabled=not ready, width="stretch"):
             _run_one(catalog, case, DeepSeek(api_key, api_base_url, model_name, thinking))
         link.link_button("查看原始来源", source_link(catalog, case), width="stretch")
-        st.caption(f"模型复测会将本条公开片段、检查结果和相关内置规程发往 DeepSeek，使用 {model_name}，按量计费。"
+        st.caption(f"模型复测会将本条公开片段、检查结果和相关本地核对卡发往 DeepSeek，使用 {model_name}，按量计费。"
                    if ready else "模型复测需配置密钥并关闭强制离线开关。")
     single = state.get("public_one_result") or {}
     chosen = single if single.get("id") == selected else reports.get(selected)

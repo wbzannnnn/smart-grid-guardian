@@ -33,6 +33,86 @@ class UITests(unittest.TestCase):
         self.at.button[0].click().run()
         self.assertFalse(self.at.exception)
 
+    def test_lookup_reuses_local_answers_and_clears_selection(self):
+        self.login("operator")
+        self.at.button(key="nav_规程问答").click().run()
+        for key in ("qeg_0", "qeg_1"):
+            self.at.button(key=key).click().run()
+            self.at.button(key="qa_run").click().run()
+            self.assertFalse(self.at.exception)
+        first = self.at.session_state["qa_history"][0]["q"]
+        with patch.object(ReviewAgent, "run") as run:
+            self.at.selectbox(key="qa_selected").select(0).run()
+            self.assertEqual(first, self.at.text_area(key="qa_input").value)
+            self.assertFalse(self.at.exception)
+            run.assert_not_called()
+        next(b for b in self.at.button if b.label == "清空本次问答").click().run()
+        self.assertEqual([], self.at.session_state["qa_history"])
+        self.assertNotIn("qa_selected", self.at.session_state.filtered_state)
+
+    def test_invalid_material_can_be_corrected_in_place(self):
+        self.login("operator")
+        self.at.button(key="nav_操作审核").click().run()
+        self.at.text_area(key="audit_command_text").set_value("短")
+        self.at.button(key="btn_run_audit").click().run()
+        self.assertTrue(self.at.warning)
+        self.assertFalse(self.at.exception)
+        self.assertEqual(0, storage.get_audit_stats()["total"])
+        next(b for b in self.at.button if b.label == "复核示例").click().run()
+        self.at.button(key="btn_run_audit").click().run()
+        self.assertFalse(self.at.exception)
+        self.assertEqual(1, storage.get_audit_stats()["total"])
+
+    def test_demo_fill_requires_login_and_obeys_roles(self):
+        self.at.button(key="demo_operator").click().run()
+        self.assertFalse(self.at.session_state["authenticated"])
+        self.assertEqual("operator", self.at.text_input(key="login_account").value)
+        self.at.text_input(key="login_password").set_value("wrong")
+        self.at.button[0].click().run()
+        self.assertFalse(self.at.session_state["authenticated"])
+        self.assertTrue(self.at.error)
+        self.at.button(key="demo_operator").click().run()
+        self.at.button[0].click().run()
+        self.assertTrue(self.at.session_state["authenticated"])
+        self.assertNotIn("login_password", self.at.session_state.filtered_state)
+        self.assertFalse(any(b.key == "nav_用户管理" for b in self.at.button))
+
+    def test_draft_is_local_to_this_login(self):
+        self.login("operator")
+        self.at.button(key="home_to_operation_audit").click().run()
+        self.at.selectbox(key="audit_task_type").select("其他操作").run()
+        self.at.text_area(key="audit_command_text").set_value("本次登录的待查材料").run()
+        self.at.button(key="nav_规程问答").click().run()
+        self.at.button(key="nav_操作审核").click().run()
+        self.assertEqual("本次登录的待查材料", self.at.text_area(key="audit_command_text").value)
+        self.assertEqual("其他操作", self.at.selectbox(key="audit_task_type").value)
+        self.at.button(key="header_logout").click().run()
+        self.assertNotIn("review_draft", self.at.session_state.filtered_state)
+        self.login("admin")
+        self.at.button(key="nav_操作审核").click().run()
+        self.assertEqual("", self.at.text_area(key="audit_command_text").value)
+        self.assertFalse(self.at.exception)
+
+    def test_review_is_ready_before_pdf_and_queue_only_shows_latest(self):
+        self.login("operator")
+        self.at.button(key="home_to_operation_audit").click().run()
+        next(b for b in self.at.button if b.label == "缺项示例").click().run()
+        with patch("reports.generate_audit_report_pdf") as pdf:
+            self.at.button(key="btn_run_audit").click().run()
+            self.assertFalse(self.at.exception)
+            pdf.assert_not_called()
+            self.assertTrue(any(b.label == "预审报告 PDF" for b in self.at.get("download_button")))
+        first = storage.get_audit_records()[0]
+        self.at.text_area(key="extra_" + first["record_id"]).set_value("初始状态为运行，监护人李工。")
+        self.at.button(key="continue_review").click().run()
+        second = storage.get_audit_records()[0]
+        self.at.button(key="nav_home").click().run()
+        self.assertFalse(any(first["record_id"] in (b.key or "") for b in self.at.button))
+        self.at.button(key="open_" + second["record_id"]).click().run()
+        self.assertEqual(second["record_id"], self.at.session_state["focused_audit"])
+        self.assertTrue(any(b.key == "parent_" + second["record_id"] for b in self.at.button))
+        self.assertFalse(self.at.exception)
+
     def test_login_pages_logout_clear_sensitive_state(self):
         self.assertFalse(self.at.exception)
         self.login()

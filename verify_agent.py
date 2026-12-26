@@ -5,7 +5,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from builtin_regulations import BUILTIN_DOCS
+from knowledge_catalog import WORKSPACE_DOCS
 from knowledge_base import KnowledgeBase
 from model_gateway import DeepSeek, has_key
 from review_agent import ReviewAgent
@@ -33,7 +33,7 @@ def verify(online=False):
     ]
     failures = []
     with tempfile.TemporaryDirectory() as tmp:
-        kb = KnowledgeBase("", "", db_path=Path(tmp) / "demo.db", builtin_docs=BUILTIN_DOCS)
+        kb = KnowledgeBase("", "", db_path=Path(tmp) / "demo.db", builtin_docs=WORKSPACE_DOCS)
         engine = ReviewAgent(kb, client)
         for name, text, expected, options in cases:
             r = engine.run(text, **options)

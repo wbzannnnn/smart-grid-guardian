@@ -1,5 +1,6 @@
 [server]
 headless = true
+enableStaticServing = true
 address = "127.0.0.1"
 enableCORS = true
 enableXsrfProtection = true
@@ -9,8 +10,8 @@ gatherUsageStats = false
 
 [theme]
 base = "light"
-primaryColor = "#00796f"
+primaryColor = "#2859d8"
 backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f1f5f8"
-textColor = "#162e43"
+secondaryBackgroundColor = "#f3f6fb"
+textColor = "#172640"
 font = "sans serif"

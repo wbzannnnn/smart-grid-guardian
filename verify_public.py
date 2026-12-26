@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from builtin_regulations import BUILTIN_DOCS
+from knowledge_catalog import WORKSPACE_DOCS
 from document_checks import SIGNALS
 from knowledge_base import KnowledgeBase
 from model_gateway import DeepSeek, has_key
@@ -131,7 +131,7 @@ def run_cases(catalog, cases=None, *, model=None, progress=None):
     cases = catalog["cases"] if cases is None else cases
     reports = []
     with TemporaryDirectory(prefix="guardian-public-") as tmp:
-        kb = KnowledgeBase("", "", db_path=Path(tmp)/"sample.db", builtin_docs=BUILTIN_DOCS)
+        kb = KnowledgeBase("", "", db_path=Path(tmp)/"sample.db", builtin_docs=WORKSPACE_DOCS)
         engine = ReviewAgent(kb, model=model)
         for index, case in enumerate(cases, 1):
             if progress:
@@ -156,7 +156,7 @@ def derived_checks(catalog):
     ]
     cases = []
     with TemporaryDirectory(prefix="guardian-derived-") as tmp:
-        engine = ReviewAgent(KnowledgeBase("", "", db_path=Path(tmp)/"local.db", builtin_docs=BUILTIN_DOCS))
+        engine = ReviewAgent(KnowledgeBase("", "", db_path=Path(tmp)/"local.db", builtin_docs=WORKSPACE_DOCS))
         for key in ("C03", "D01"):
             item = indexed[key]
             base = {"command": material(catalog, item), "operator": "演示甲", "supervisor": "演示乙",
